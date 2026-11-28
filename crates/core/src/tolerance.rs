@@ -1,5 +1,50 @@
 use crate::{Float, Num};
 
+macro_rules! impl_float_tolerance {
+    ($float:ident, $u:ident, $relative:expr) => {
+        impl Tolerance for $float {
+            type Absolute = $float;
+            type Relative = $float;
+            type Ulps = $u;
+
+            const DEFAULT_ABSOLUTE: Self::Absolute = $float::EPSILON;
+            const DEFAULT_RELATIVE: Self::Relative = $relative;
+            const DEFAULT_ULPS: Self::Ulps = 4;
+
+            fn absolute_diff(&self, other: &Self) -> $float {
+                (*self - *other).abs()
+            }
+
+            fn relative_diff(&self, other: &Self) -> $float {
+                if self.signum() != other.signum() {
+                    return $float::INFINITY;
+                }
+
+                if self == other {
+                    return 0.0;
+                }
+
+                let a = self.abs();
+                let b = other.abs();
+
+                let (min, max) = (a.min(b), a.max(b));
+
+                (max - min) / min
+            }
+
+            fn ulps_diff(&self, other: &Self) -> $u {
+                let self_bits = self.to_bits();
+                let other_bits = other.to_bits();
+
+                self_bits.abs_diff(other_bits)
+            }
+        }
+    };
+}
+
+impl_float_tolerance!(f64, u64, 1e-16);
+impl_float_tolerance!(f32, u32, 1e-7);
+
 pub trait Tolerance {
     type Absolute: Num + PartialOrd;
     type Relative: Float;
@@ -85,41 +130,3 @@ relative: {}
 }
 
 pub use crate::{almost_eq, assert_almost_eq};
-
-impl Tolerance for f64 {
-    type Absolute = f64;
-    type Relative = f64;
-    type Ulps = u64;
-
-    const DEFAULT_ABSOLUTE: Self::Absolute = f64::EPSILON;
-    const DEFAULT_RELATIVE: Self::Relative = 1e-16;
-    const DEFAULT_ULPS: Self::Ulps = 4;
-
-    fn absolute_diff(&self, other: &Self) -> f64 {
-        (self - other).abs()
-    }
-
-    fn relative_diff(&self, other: &Self) -> f64 {
-        if self.signum() != other.signum() {
-            return f64::INFINITY;
-        }
-
-        if self == other {
-            return 0.0;
-        }
-
-        let a = self.abs();
-        let b = other.abs();
-
-        let (min, max) = (a.min(b), a.max(b));
-
-        (max - min) / min
-    }
-
-    fn ulps_diff(&self, other: &Self) -> u64 {
-        let self_bits = self.to_bits();
-        let other_bits = other.to_bits();
-
-        self_bits.abs_diff(other_bits)
-    }
-}
