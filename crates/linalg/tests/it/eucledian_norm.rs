@@ -1,8 +1,33 @@
 use computare_core::assert_almost_eq;
+use computare_testing::arbitrary::arbtest;
 
 use computare_linalg::ops::eucledian_norm;
 
-// TODO: arbitrary tests (needs a precise baseline impl to compare to)
+#[test]
+fn arbitrary_reference() {
+    arbtest(|u| {
+        let len = u.int_in_range(0..=1_000usize)?;
+        let mut values: Vec<f32> = vec![0.0; len];
+        for item in &mut values {
+            while !(*item).is_finite() {
+                *item = u.arbitrary()?;
+            }
+        }
+
+        let out = eucledian_norm(&values[..]);
+
+        let expected: f64 = values
+            .iter()
+            .map(|v| (*v as f64) * (*v as f64))
+            .sum::<f64>()
+            .sqrt();
+
+        assert_almost_eq!(out as f64, expected, relative = 1e-18);
+
+        Ok(())
+    })
+    .size_min(2u32.pow(12));
+}
 
 #[test]
 fn stable() {
