@@ -80,9 +80,6 @@ fn swap_strided() {
 
         unsafe { vec_swap_u(a_strided, b_strided) };
 
-        println!("a_new = {a_new:?}");
-        println!("b_new = {b_new:?}");
-
         assert_eq_f64_slices(&a_old, &b_new);
         assert_eq_f64_slices(&a_new, &b_old);
 

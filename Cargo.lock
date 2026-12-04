@@ -30,6 +30,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797"
 
 [[package]]
+name = "castaway"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dec551ab6e7578819132c713a93c022a05d60159dc86e7a7050223577484c55a"
+dependencies = [
+ "rustversion",
+]
+
+[[package]]
 name = "computare-buffer"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -60,6 +69,7 @@ name = "computare-linalg"
 version = "0.1.0-alpha.0"
 dependencies = [
  "bytemuck",
+ "castaway",
  "computare-buffer",
  "computare-core",
  "computare-testing",
@@ -132,6 +142,12 @@ dependencies = [
  "libc",
  "libm",
 ]
+
+[[package]]
+name = "rustversion"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "windows-link"

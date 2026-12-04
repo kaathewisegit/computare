@@ -4,11 +4,12 @@ mod givens_rotation;
 mod matrix;
 mod matrix_buf;
 mod strided_vec_ref;
-mod swap;
 mod vec_add_scaled;
+mod vec_copy;
 mod vec_dot;
 mod vec_hadamard;
 mod vec_max;
+mod vec_swap;
 mod vector;
 
 use computare_testing::arbitrary::{Result, Unstructured};
