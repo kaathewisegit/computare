@@ -10,7 +10,7 @@ mod vec_mem;
 mod vec_norm;
 mod vec_prod;
 
-pub use gemm::gemm;
+pub use gemm::{gemm, gemm_u};
 pub use givens_rotation::{givens_rotation, givens_rotation_u};
 pub use mat_max::mat_max_abs;
 pub use mix::apply_left;

@@ -1,6 +1,6 @@
 use crate::generate_f64_vec_range;
 use computare_core::assert_almost_eq;
-use computare_linalg::{MatrixRef, ops::gemm};
+use computare_linalg::{MatrixRef, ops::gemm_u};
 use computare_testing::arbitrary::{arbtest, f64_range};
 
 #[test]
@@ -19,7 +19,7 @@ fn gemm_basic_arbitrary() {
         let dst_matrix =
             MatrixRef::from_slice_mut(&mut dst, num_rows, num_cols);
 
-        unsafe { gemm(1.0, a_matrix, b_matrix, 0.0, dst_matrix) };
+        unsafe { gemm_u(1.0, a_matrix, b_matrix, 0.0, dst_matrix) };
 
         for i in 0..num_rows {
             for j in 0..num_cols {
@@ -62,7 +62,7 @@ fn gemm_arbitrary() {
         let dst_matrix =
             MatrixRef::from_slice_mut(&mut dst, num_rows, num_cols);
 
-        unsafe { gemm(alpha, a_matrix, b_matrix, beta, dst_matrix) };
+        unsafe { gemm_u(alpha, a_matrix, b_matrix, beta, dst_matrix) };
 
         for i in 0..num_rows {
             for j in 0..num_cols {

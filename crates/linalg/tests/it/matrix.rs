@@ -1,5 +1,5 @@
 use computare_linalg::{
-    ColMatrixRef, DisplayMatrix, Matrix, MatrixRef, Vector, ops::gemm,
+    ColMatrixRef, DisplayMatrix, Matrix, MatrixRef, Vector, ops::gemm_u,
 };
 
 #[test]
@@ -8,7 +8,7 @@ fn basic_array() {
     let b = [[0.0, 1.0], [2.0, 3.0]];
 
     let mut dst = [[0.0; 2]; 3];
-    unsafe { gemm(1.0, &a, &b, 0.0, &mut dst) };
+    unsafe { gemm_u(1.0, &a, &b, 0.0, &mut dst) };
 
     let expected = [[4.0, 7.0], [8.0, 15.0], [12.0, 23.0]];
     assert_eq!(dst, expected);
@@ -24,7 +24,7 @@ fn basic_ref() {
 
     let mut dst = vec![0.0; 6];
     let dst_ref = MatrixRef::from_slice_mut(&mut dst, 3, 2);
-    unsafe { gemm(1.0, a_ref, b_ref, 0.0, dst_ref) };
+    unsafe { gemm_u(1.0, a_ref, b_ref, 0.0, dst_ref) };
 
     let expected = vec![4.0, 7.0, 8.0, 15.0, 12.0, 23.0];
     assert_eq!(dst, expected);
@@ -40,7 +40,7 @@ fn basic_col_ref() {
 
     let mut dst = vec![0.0; 6];
     let dst_ref = ColMatrixRef::from_slice_mut(&mut dst, 3, 2);
-    unsafe { gemm(1.0, a_ref, b_ref, 0.0, dst_ref) };
+    unsafe { gemm_u(1.0, a_ref, b_ref, 0.0, dst_ref) };
 
     let expected = vec![4.0, 5.0, 6.0, 14.0, 19.0, 24.0];
     assert_eq!(dst, expected);
