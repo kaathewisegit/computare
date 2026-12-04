@@ -118,7 +118,7 @@ where
     accumulate::<P, T>(acc_small, acc_mid, acc_big, scale_small, scale_big)
 }
 
-/// `∥x∥₂ ≡ √(∑xi²)`
+/// `∥x∥₂ ≡ √(∑x_i²)`
 ///
 /// This function is a wrapper over [`p_norm`].
 pub fn eucledian_norm<T, V>(v: &V) -> T
