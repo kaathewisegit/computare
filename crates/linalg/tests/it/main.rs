@@ -1,6 +1,7 @@
 // I use it to test dynamic versions of routines
 mod eucledian_norm;
 mod givens_rotation;
+mod mat_max;
 mod matrix;
 mod matrix_buf;
 mod strided_vec_ref;
