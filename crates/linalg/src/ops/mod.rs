@@ -15,7 +15,7 @@ pub use mat_max::mat_max_abs;
 pub use mat_mul::{mat_mul, mat_mul_u};
 pub use mix::apply_left;
 pub use scale_vec::scale_vec;
-pub use vec_max::{vec_max, vec_max_abs_idx};
+pub use vec_max::{vec_max, vec_max_abs, vec_max_abs_idx, vec_max_idx};
 pub use vec_mem::{vec_copy_u, vec_swap_u};
 pub use vec_norm::{eucledian_norm, p_norm};
 pub use vec_prod::{vec_add_scaled, vec_dot_u, vec_hadamard_u};
