@@ -11,8 +11,7 @@ pub fn f64_range(u: &mut Unstructured, low: f64, high: f64) -> Result<f64> {
     let low_bits = low.to_bits();
     let high_bits = high.to_bits();
 
-    let range = high_bits - low_bits;
-    let random = low_bits + (u.arbitrary::<u64>()? % range);
+    let random = u.int_in_range(low_bits..=high_bits)?;
 
     Ok(f64::from_bits(random))
 }

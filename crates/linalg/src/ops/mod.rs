@@ -1,8 +1,8 @@
+mod gemm;
 mod givens_rotation;
 mod hessenberg;
 mod householder;
 mod mat_max;
-mod mat_mul;
 mod mix;
 mod scale_vec;
 mod vec_max;
@@ -10,9 +10,9 @@ mod vec_mem;
 mod vec_norm;
 mod vec_prod;
 
+pub use gemm::gemm;
 pub use givens_rotation::{givens_rotation, givens_rotation_u};
 pub use mat_max::mat_max_abs;
-pub use mat_mul::{mat_mul, mat_mul_u};
 pub use mix::apply_left;
 pub use scale_vec::scale_vec;
 pub use vec_max::{vec_max, vec_max_abs, vec_max_abs_idx, vec_max_idx};
