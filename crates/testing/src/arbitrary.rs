@@ -15,3 +15,8 @@ pub fn f64_range(u: &mut Unstructured, low: f64, high: f64) -> Result<f64> {
 
     Ok(f64::from_bits(random))
 }
+
+pub fn f64_range_pm(u: &mut Unstructured, low: f64, high: f64) -> Result<f64> {
+    let value = f64_range(u, low, high)?;
+    Ok(if u.arbitrary()? { -value } else { value })
+}
