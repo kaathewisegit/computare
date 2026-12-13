@@ -37,6 +37,21 @@ fn inverse_gamma_small_a() {
 }
 
 #[test]
+fn inverse_gamma_very_small_a() {
+    arbtest(|u| {
+        let a = f64_range(u, 1e-3, 0.1)?;
+        let p = f64_range(u, 1e-4, 0.99)?;
+        let x = inverse_lower_gamma(a, p);
+        assert!(x.is_finite() && x >= 0.0);
+        if x >= f64::MIN_POSITIVE {
+            let roundtrip = regularized_lower_gamma(a, x);
+            assert_almost_eq!(roundtrip, p, relative = 1e-12);
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn inverse_gamma_a_1_10() {
     arbtest(|u| {
         compare_inverse_lower_gamma(

@@ -252,6 +252,9 @@ pub fn inverse_lower_gamma(a: f64, p: f64) -> f64 {
     }
 
     let mut x = find_inverse_gamma(a, p, 1.0 - p);
+    if x <= 0.0 {
+        return 0.0;
+    }
     // Halley's method
     for _ in 0..3 {
         let fac = igam_fac(a, x);
@@ -261,12 +264,16 @@ pub fn inverse_lower_gamma(a: f64, p: f64) -> f64 {
         let f_fp = (regularized_lower_gamma(a, x) - p) * x / fac;
         // The ratio of the first and second derivatives simplifies
         let fpp_fp = -1.0 + (a - 1.0) / x;
-        if fpp_fp.is_infinite() {
+        let next_x = if fpp_fp.is_infinite() {
             // Resort to Newton's method in the case of overflow
-            x -= f_fp;
+            x - f_fp
         } else {
-            x -= f_fp / (1.0 - 0.5 * f_fp * fpp_fp);
+            x - f_fp / (1.0 - 0.5 * f_fp * fpp_fp)
+        };
+        if next_x <= 0.0 || !next_x.is_finite() {
+            return x;
         }
+        x = next_x;
     }
     x
 }
@@ -289,6 +296,9 @@ pub fn inverse_upper_gamma(a: f64, q: f64) -> f64 {
     }
 
     let mut x = find_inverse_gamma(a, 1.0 - q, q);
+    if x <= 0.0 {
+        return 0.0;
+    }
     for _ in 0..3 {
         let fac = igam_fac(a, x);
         if fac == 0.0 {
@@ -296,11 +306,15 @@ pub fn inverse_upper_gamma(a: f64, q: f64) -> f64 {
         }
         let f_fp = (regularized_upper_gamma(a, x) - q) * x / (-fac);
         let fpp_fp = -1.0 + (a - 1.0) / x;
-        if fpp_fp.is_infinite() {
-            x -= f_fp;
+        let next_x = if fpp_fp.is_infinite() {
+            x - f_fp
         } else {
-            x -= f_fp / (1.0 - 0.5 * f_fp * fpp_fp);
+            x - f_fp / (1.0 - 0.5 * f_fp * fpp_fp)
+        };
+        if next_x <= 0.0 || !next_x.is_finite() {
+            return x;
         }
+        x = next_x;
     }
     x
 }

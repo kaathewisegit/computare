@@ -264,3 +264,48 @@ fn cdf_roundtrip_small_shape_recip_scale() {
         )
     });
 }
+
+// Comes from the gamma categories in Aspartik b3
+#[test]
+fn discrete_gamma_categories_small_alpha() {
+    for &alpha in &[0.12, 0.1, 0.05, 0.02, 0.01, 0.005, 0.001] {
+        let dist = Gamma::new(alpha, 1.0);
+        for &num_categories in &[4usize, 8, 16] {
+            let mut categories = vec![0.0; num_categories];
+            let mut sum = 0.0;
+
+            for (i, category) in categories.iter_mut().enumerate() {
+                let p = (2.0 * i as f64 + 1.0) / (2.0 * num_categories as f64);
+                let modifier = dist.inverse_cdf(p);
+                assert!(
+                    modifier.is_finite() && modifier >= 0.0,
+                    "alpha={alpha}, num_categories={num_categories}, i={i}, p={p}, modifier={modifier}"
+                );
+                if modifier > 0.0 {
+                    assert_almost_eq!(dist.cdf(modifier), p, relative = 1e-12);
+                }
+                sum += modifier;
+                *category = modifier;
+            }
+
+            let mean = sum / num_categories as f64;
+            assert!(mean > 0.0 && mean.is_finite());
+
+            let mut normalized_sum = 0.0;
+            for category in &mut categories {
+                *category /= mean;
+                assert!(category.is_finite() && *category >= 0.0);
+                normalized_sum += *category;
+            }
+
+            assert_almost_eq!(
+                normalized_sum / num_categories as f64,
+                1.0,
+                relative = 1e-12
+            );
+            for window in categories.windows(2) {
+                assert!(window[0] <= window[1]);
+            }
+        }
+    }
+}
