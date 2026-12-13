@@ -4,9 +4,9 @@ check() {
 	local flags="$1"
 	echo "# ${flags}"
 
-	cargo check --tests ${flags}
-	cargo clippy --tests ${flags}
-	cargo test --no-default-features ${flags}
+	cargo check --profile test --tests ${flags}
+	cargo clippy --profile test --tests ${flags}
+	cargo test --profile test --no-default-features ${flags}
 }
 
 case "$1" in
@@ -25,7 +25,7 @@ case "$1" in
 			export ARBTEST_BUDGET_MS="$2"
 		fi
 
-		cargo test --release
+		cargo test --profile profile
 		;;
 	"miri")
 		MIRIFLAGS="-Zmiri-tree-borrows" cargo +nightly miri test --package computare-linalg -- "$2"

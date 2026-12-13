@@ -29,3 +29,11 @@ castaway = { version = "0.2.4" }
 libm = "0.2.16"
 rand = { version = "0.10.1", default-features = false }
 rug = { version = "1.30.0", default-features = false, features = ["float", "std"] }
+
+[profile.profile]
+inherits = "release"
+debug = true
+
+[profile.test]
+inherits = "debug"
+opt-level = 3
