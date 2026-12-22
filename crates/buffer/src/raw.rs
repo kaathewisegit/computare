@@ -1,12 +1,9 @@
 use bytemuck::Zeroable;
 
 use alloc::alloc::{Allocator, Global, Layout, handle_alloc_error};
-use core::{
-    cmp,
-    ptr::{
-        NonNull, copy_nonoverlapping, slice_from_raw_parts,
-        slice_from_raw_parts_mut,
-    },
+use core::ptr::{
+    NonNull, copy_nonoverlapping, slice_from_raw_parts,
+    slice_from_raw_parts_mut,
 };
 
 /// A contiguous array allocation for `T`
@@ -130,30 +127,44 @@ impl<T: Copy, const ALIGN: usize, A: Allocator> RawBuffer<T, ALIGN, A> {
     /// # Safety
     ///
     /// - `old_capacity` must be the current capacity of the buffer.
-    /// - `new_capacity` must not be zero.
     pub unsafe fn reallocate(
         &mut self,
         old_capacity: usize,
         new_capacity: usize,
-    ) where
-        A: Clone,
-    {
-        // SAFETY: `new_capacity` is not zero per the function invariant
-        let new_buf = Self::uninit_in(new_capacity, self.alloc.clone());
-        let count = cmp::min(old_capacity, new_capacity);
-        // SAFETY: `count` fits inside both buffers, the old buffer is
-        // discarded right after.
-        if old_capacity != 0 {
-            unsafe {
-                copy_nonoverlapping::<T>(
-                    self.ptr.as_ptr(),
-                    new_buf.ptr.as_ptr(),
-                    count,
-                );
-                self.deallocate(old_capacity);
-            }
+    ) {
+        if new_capacity == 0 || size_of::<T>() == 0 {
+            self.ptr = NonNull::dangling();
+            return;
         }
-        *self = new_buf;
+
+        let new_layout = Self::layout(new_capacity);
+
+        if old_capacity == 0 {
+            // SAFETY: `new_capacity` is not zero per the check above
+            let ptr = match self.alloc.allocate(new_layout) {
+                Ok(ptr) => ptr,
+                Err(_) => handle_alloc_error(new_layout),
+            };
+
+            self.ptr = ptr.cast();
+            return;
+        }
+
+        let old_layout = Self::layout(old_capacity);
+        // SAFETY: the pointer points to a live allocation described by
+        // `old_layout`, which fits inside `new_layout`.
+        let ptr = if new_capacity > old_capacity {
+            unsafe { self.alloc.grow(self.ptr.cast(), old_layout, new_layout) }
+        } else {
+            unsafe {
+                self.alloc.shrink(self.ptr.cast(), old_layout, new_layout)
+            }
+        };
+
+        self.ptr = match ptr {
+            Ok(ptr) => ptr.cast(),
+            Err(_) => handle_alloc_error(new_layout),
+        };
     }
 
     /// Zeroed version of `reallocate`
@@ -165,26 +176,43 @@ impl<T: Copy, const ALIGN: usize, A: Allocator> RawBuffer<T, ALIGN, A> {
         &mut self,
         old_capacity: usize,
         new_capacity: usize,
-    ) where
-        T: Zeroable,
-        A: Clone,
-    {
-        // SAFETY: `new_capacity` is not zero per the function invariant
-        let new_buf = Self::zeroed_in(new_capacity, self.alloc.clone());
-        let count = cmp::min(old_capacity, new_capacity);
-        // SAFETY: `count` fits inside both buffers, the old buffer is
-        // discarded right after.
-        if old_capacity != 0 {
-            unsafe {
-                copy_nonoverlapping::<T>(
-                    self.ptr.as_ptr(),
-                    new_buf.ptr.as_ptr(),
-                    count,
-                );
-                self.deallocate(old_capacity);
-            }
+    ) {
+        if new_capacity == 0 || size_of::<T>() == 0 {
+            self.ptr = NonNull::dangling();
+            return;
         }
-        *self = new_buf;
+
+        let new_layout = Self::layout(new_capacity);
+
+        if old_capacity == 0 {
+            // SAFETY: `new_capacity` is not zero per the check above
+            let ptr = match self.alloc.allocate_zeroed(new_layout) {
+                Ok(ptr) => ptr,
+                Err(_) => handle_alloc_error(new_layout),
+            };
+
+            self.ptr = ptr.cast();
+            return;
+        }
+
+        let old_layout = Self::layout(old_capacity);
+        // SAFETY: the pointer points to a live allocation described by
+        // `old_layout`, which fits inside `new_layout`.
+        let ptr = if new_capacity > old_capacity {
+            unsafe {
+                self.alloc
+                    .grow_zeroed(self.ptr.cast(), old_layout, new_layout)
+            }
+        } else {
+            unsafe {
+                self.alloc.shrink(self.ptr.cast(), old_layout, new_layout)
+            }
+        };
+
+        self.ptr = match ptr {
+            Ok(ptr) => ptr.cast(),
+            Err(_) => handle_alloc_error(new_layout),
+        };
     }
 
     /// Clone the buffer

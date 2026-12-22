@@ -182,8 +182,6 @@ fn zst() {
     check_zst(RawBuffer::zeroed(7), 7);
 }
 
-// TODO: simulation testing
-
 #[test]
 fn repeat() {
     unsafe {
@@ -196,4 +194,28 @@ fn repeat() {
         assert_eq!(&*empty.get_raw_slice(0, 0), &[] as &[i32]);
         empty.deallocate(0);
     }
+}
+
+#[test]
+fn reallocate_basic() {
+    arbtest(|u| unsafe {
+        let mut len = u.int_in_range(80..=100)?;
+
+        let mut vec = (0..len)
+            .map(|_| u.arbitrary::<i32>())
+            .collect::<Result<Vec<i32>, _>>()?;
+        let mut buf = RawBuffer::<i32>::from_slice(&vec);
+
+        for _ in 0..100 {
+            let new_len = u.int_in_range(50..=100)?;
+            vec.resize(new_len, 0);
+            buf.reallocate_zeroed(len, new_len);
+
+            len = new_len;
+        }
+
+        buf.deallocate(vec.len());
+
+        Ok(())
+    });
 }
