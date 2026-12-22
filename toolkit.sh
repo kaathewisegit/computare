@@ -28,7 +28,7 @@ case "$1" in
 		cargo test --profile profile
 		;;
 	"miri")
-		MIRIFLAGS="-Zmiri-tree-borrows" cargo +nightly miri test --package computare-linalg -- "$2"
+		MIRIFLAGS="-Zmiri-tree-borrows" cargo +nightly miri test --package computare-"$2" -- "$3"
 		;;
 	*)
 		echo "Usage: $0 {check|fuzz|miri}" >&2
