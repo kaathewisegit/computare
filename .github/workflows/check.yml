@@ -5,14 +5,13 @@ on: [push, pull_request]
 jobs:
   check:
     strategy:
-      fail-fast: true
       matrix:
-        platform: [ubuntu-24.04, macos-14, windows-2022]
+        platform: [ubuntu-26.04, macos-15, windows-2022]
 
     runs-on: ${{ matrix.platform }}
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: setup MSYS2
         if: matrix.platform == 'windows-2022'
@@ -35,7 +34,7 @@ jobs:
           rustup component add rustfmt clippy
 
       - name: cache target
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: target
           key: ${{ runner.os }}-target-${{ hashFiles('Cargo.lock') }}
