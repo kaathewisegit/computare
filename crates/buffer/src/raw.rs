@@ -1,6 +1,6 @@
 use bytemuck::Zeroable;
 
-use alloc::alloc::{Layout, alloc, alloc_zeroed, dealloc, handle_alloc_error};
+use alloc::alloc::{Allocator, Global, Layout, handle_alloc_error};
 use core::{
     cmp,
     ptr::{
@@ -12,16 +12,27 @@ use core::{
 /// A contiguous array allocation for `T`
 ///
 /// Welcome to the undefined behavior galore.
-pub struct RawBuffer<T, const ALIGN: usize = 0> {
+pub struct RawBuffer<T, const ALIGN: usize = 0, A: Allocator = Global> {
     ptr: NonNull<T>,
+    alloc: A,
 }
 
 // SAFETY: it's only an allocation
-unsafe impl<T, const ALIGN: usize> Send for RawBuffer<T, ALIGN> where T: Send {}
+unsafe impl<T, const ALIGN: usize, A: Allocator> Send for RawBuffer<T, ALIGN, A>
+where
+    T: Send,
+    A: Send,
+{
+}
 // SAFETY: same as above
-unsafe impl<T, const ALIGN: usize> Sync for RawBuffer<T, ALIGN> where T: Sync {}
+unsafe impl<T, const ALIGN: usize, A: Allocator> Sync for RawBuffer<T, ALIGN, A>
+where
+    T: Sync,
+    A: Sync,
+{
+}
 
-impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> RawBuffer<T, ALIGN, A> {
     pub const ALIGNMENT: usize =
         { if ALIGN == 0 { align_of::<T>() } else { ALIGN } };
 
@@ -47,7 +58,7 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
             .expect("`capacity` too big")
     }
 
-    pub fn dangling() -> Self {
+    pub fn dangling_in(alloc: A) -> Self {
         #[expect(unused)]
         {
             Self::_CHECK_ALIGN_POW2;
@@ -55,11 +66,12 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
         }
         Self {
             ptr: NonNull::dangling(),
+            alloc,
         }
     }
 
     /// Allocate a new uninitialized buffer of size `capacity`.
-    pub fn uninit(capacity: usize) -> Self {
+    pub fn uninit_in(capacity: usize, alloc: A) -> Self {
         #[expect(unused)]
         {
             Self::_CHECK_ALIGN_POW2;
@@ -67,23 +79,23 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
         }
 
         if capacity == 0 || size_of::<T>() == 0 {
-            return Self::dangling();
+            return Self::dangling_in(alloc);
         }
 
         let layout = Self::layout(capacity);
 
-        // SAFETY: we've checked above that capacity/size isn't 0 and
-        // there's a const assertion that size_of::<T> isn't 0.
-        let ptr = unsafe { alloc(layout) as *mut T };
-        let Some(ptr) = NonNull::new(ptr) else {
-            handle_alloc_error(layout);
+        // SAFETY: we've checked above that capacity/size isn't 0 and there's a
+        // const assertion that size_of::<T> isn't 0.
+        let ptr = match alloc.allocate(layout) {
+            Ok(ptr) => ptr.cast(),
+            Err(_) => handle_alloc_error(layout),
         };
 
-        Self { ptr }
+        Self { ptr, alloc }
     }
 
     /// Allocates a new buffer of size `capacity` with all bits set to 0
-    pub fn zeroed(capacity: usize) -> Self
+    pub fn zeroed_in(capacity: usize, alloc: A) -> Self
     where
         T: Zeroable,
     {
@@ -94,19 +106,18 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
         }
 
         if capacity == 0 || size_of::<T>() == 0 {
-            return Self::dangling();
+            return Self::dangling_in(alloc);
         }
 
         let layout = Self::layout(capacity);
 
-        // SAFETY: we've checked above that capacity/size isn't 0 and
-        // there's a const assertion that size_of::<T> isn't 0.
-        let ptr = unsafe { alloc_zeroed(layout) as *mut T };
-        let Some(ptr) = NonNull::new(ptr) else {
-            handle_alloc_error(layout);
+        // SAFETY: same as in `Self::uninit_in`
+        let ptr = match alloc.allocate_zeroed(layout) {
+            Ok(ptr) => ptr.cast(),
+            Err(_) => handle_alloc_error(layout),
         };
 
-        Self { ptr }
+        Self { ptr, alloc }
     }
 
     /// Allocates a buffer of different length and copies elements into it
@@ -124,9 +135,11 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
         &mut self,
         old_capacity: usize,
         new_capacity: usize,
-    ) {
+    ) where
+        A: Clone,
+    {
         // SAFETY: `new_capacity` is not zero per the function invariant
-        let new_buf = Self::uninit(new_capacity);
+        let new_buf = Self::uninit_in(new_capacity, self.alloc.clone());
         let count = cmp::min(old_capacity, new_capacity);
         // SAFETY: `count` fits inside both buffers, the old buffer is
         // discarded right after.
@@ -154,9 +167,10 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
         new_capacity: usize,
     ) where
         T: Zeroable,
+        A: Clone,
     {
         // SAFETY: `new_capacity` is not zero per the function invariant
-        let new_buf = Self::zeroed(new_capacity);
+        let new_buf = Self::zeroed_in(new_capacity, self.alloc.clone());
         let count = cmp::min(old_capacity, new_capacity);
         // SAFETY: `count` fits inside both buffers, the old buffer is
         // discarded right after.
@@ -178,8 +192,11 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
     /// # Safety
     ///
     /// `capacity` must be the capacity of `self`.
-    pub unsafe fn duplicate(&self, capacity: usize) -> RawBuffer<T, ALIGN> {
-        let out = Self::uninit(capacity);
+    pub unsafe fn duplicate(&self, capacity: usize) -> Self
+    where
+        A: Clone,
+    {
+        let out = Self::uninit_in(capacity, self.alloc.clone());
 
         // SAFETY: `self` and `out` are of size `capacity` and do not overlap
         unsafe {
@@ -193,13 +210,13 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
         out
     }
 
-    pub fn from_slice(slice: &[T]) -> Self {
+    pub fn from_slice_in(slice: &[T], alloc: A) -> Self {
         let len = slice.len();
         if len == 0 {
-            return Self::dangling();
+            return Self::dangling_in(alloc);
         }
         // SAFETY: we'll overwrite them
-        let out = Self::uninit(len);
+        let out = Self::uninit_in(len, alloc);
         // SAFETY: both `slice` and `out` have the length of `len`,
         // `out` is writeable
         unsafe {
@@ -208,12 +225,12 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
         out
     }
 
-    pub fn repeat(value: T, len: usize) -> Self {
+    pub fn repeat_in(value: T, len: usize, alloc: A) -> Self {
         if len == 0 {
-            return Self::dangling();
+            return Self::dangling_in(alloc);
         }
 
-        let out = Self::uninit(len);
+        let out = Self::uninit_in(len, alloc);
 
         for index in 0..len {
             // SAFETY: `index` is less than the buffer capacity
@@ -250,6 +267,10 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
 
     pub fn ptr_raw(&self) -> *mut T {
         self.ptr.as_ptr()
+    }
+
+    pub fn allocator(&self) -> &A {
+        &self.alloc
     }
 
     /// # Safety
@@ -299,6 +320,31 @@ impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN> {
         let layout = Self::layout(capacity);
         // SAFETY: capacity (and thus layout) should be valid by the
         // function invariant.
-        unsafe { dealloc(self.ptr.as_ptr() as *mut u8, layout) };
+        unsafe { self.alloc.deallocate(self.ptr.cast(), layout) };
+    }
+}
+
+impl<T: Copy, const ALIGN: usize> RawBuffer<T, ALIGN, Global> {
+    pub fn dangling() -> Self {
+        Self::dangling_in(Global)
+    }
+
+    pub fn uninit(capacity: usize) -> Self {
+        Self::uninit_in(capacity, Global)
+    }
+
+    pub fn zeroed(capacity: usize) -> Self
+    where
+        T: Zeroable,
+    {
+        Self::zeroed_in(capacity, Global)
+    }
+
+    pub fn from_slice(slice: &[T]) -> Self {
+        Self::from_slice_in(slice, Global)
+    }
+
+    pub fn repeat(value: T, len: usize) -> Self {
+        Self::repeat_in(value, len, Global)
     }
 }

@@ -188,10 +188,12 @@ fn zst() {
 fn repeat() {
     unsafe {
         let len = 5;
-        let buf = RawBuffer::<i32, 0>::repeat(7, len);
+        let mut buf = RawBuffer::<i32, 0>::repeat(7, len);
         assert_eq!(&*buf.get_raw_slice(0, len), &[7; 5]);
+        buf.deallocate(len);
 
-        let empty = RawBuffer::<i32, 0>::repeat(7, 0);
+        let mut empty = RawBuffer::<i32, 0>::repeat(7, 0);
         assert_eq!(&*empty.get_raw_slice(0, 0), &[] as &[i32]);
+        empty.deallocate(0);
     }
 }
