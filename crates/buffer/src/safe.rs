@@ -1,5 +1,6 @@
 use bytemuck::Zeroable;
 
+use alloc::alloc::{Allocator, Global};
 use core::{
     fmt,
     ops::{
@@ -14,12 +15,12 @@ use crate::RawBuffer;
 /// This is the safe counterpart to [`RawBuffer`].  Unlike the raw buffer, every
 /// element in the allocation is guaranteed to be initialized, and ordinary safe
 /// methods can be used to access the data.
-pub struct Buffer<T: Copy, const ALIGN: usize = 0> {
-    raw: RawBuffer<T, ALIGN>,
+pub struct Buffer<T: Copy, const ALIGN: usize = 0, A: Allocator = Global> {
+    raw: RawBuffer<T, ALIGN, A>,
     len: usize,
 }
 
-impl<T: Copy, const ALIGN: usize> Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> Buffer<T, ALIGN, A> {
     /// The number of elements in the buffer.
     pub const fn len(&self) -> usize {
         self.len
@@ -114,42 +115,69 @@ impl<T: Copy, const ALIGN: usize> Buffer<T, ALIGN> {
         unsafe { &mut *self.raw.get_raw_slice_mut(0, self.len) }
     }
 
-    pub fn empty() -> Self {
+    pub fn empty_in(alloc: A) -> Self {
         Self {
-            raw: RawBuffer::dangling(),
+            raw: RawBuffer::dangling_in(alloc),
             len: 0,
         }
+    }
+
+    pub fn zeroed_in(len: usize, alloc: A) -> Self
+    where
+        T: Zeroable,
+    {
+        Self {
+            raw: RawBuffer::zeroed_in(len, alloc),
+            len,
+        }
+    }
+
+    pub fn repeat_in(value: T, len: usize, alloc: A) -> Self {
+        Self {
+            raw: RawBuffer::repeat_in(value, len, alloc),
+            len,
+        }
+    }
+
+    pub fn from_slice_in(values: &[T], alloc: A) -> Self {
+        Self {
+            raw: RawBuffer::from_slice_in(values, alloc),
+            len: values.len(),
+        }
+    }
+
+    pub fn allocator(&self) -> &A {
+        self.raw.allocator()
+    }
+}
+
+impl<T: Copy, const ALIGN: usize> Buffer<T, ALIGN, Global> {
+    pub fn empty() -> Self {
+        Self::empty_in(Global)
     }
 
     pub fn zeroed(len: usize) -> Self
     where
         T: Zeroable,
     {
-        Self {
-            raw: RawBuffer::zeroed(len),
-            len,
-        }
+        Self::zeroed_in(len, Global)
     }
 
     pub fn repeat(value: T, len: usize) -> Self {
-        Self {
-            raw: RawBuffer::repeat(value, len),
-            len,
-        }
+        Self::repeat_in(value, len, Global)
     }
 
     pub fn from_slice(values: &[T]) -> Self {
-        Self {
-            raw: RawBuffer::from_slice(values),
-            len: values.len(),
-        }
+        Self::from_slice_in(values, Global)
     }
 }
 
-impl<T: Copy, const ALIGN: usize> Clone for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator + Clone> Clone
+    for Buffer<T, ALIGN, A>
+{
     fn clone(&self) -> Self {
         if self.len == 0 {
-            return Self::empty();
+            return Self::empty_in(self.raw.allocator().clone());
         }
 
         // SAFETY: `len` is the current capacity.
@@ -158,26 +186,28 @@ impl<T: Copy, const ALIGN: usize> Clone for Buffer<T, ALIGN> {
     }
 }
 
-impl<T: Copy, const ALIGN: usize> Drop for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> Drop for Buffer<T, ALIGN, A> {
     fn drop(&mut self) {
         // SAFETY: `len` is the buffer's exact allocation capacity.
         unsafe { self.raw.deallocate(self.len) };
     }
 }
 
-impl<T: Copy, const ALIGN: usize> From<&[T]> for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize> From<&[T]> for Buffer<T, ALIGN, Global> {
     fn from(values: &[T]) -> Self {
         Self::from_slice(values)
     }
 }
 
-impl<T: Copy + fmt::Debug, const ALIGN: usize> fmt::Debug for Buffer<T, ALIGN> {
+impl<T: Copy + fmt::Debug, const ALIGN: usize, A: Allocator> fmt::Debug
+    for Buffer<T, ALIGN, A>
+{
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Debug::fmt(self.as_slice(), f)
     }
 }
 
-impl<T: Copy, const ALIGN: usize> Deref for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> Deref for Buffer<T, ALIGN, A> {
     type Target = [T];
 
     fn deref(&self) -> &[T] {
@@ -185,25 +215,33 @@ impl<T: Copy, const ALIGN: usize> Deref for Buffer<T, ALIGN> {
     }
 }
 
-impl<T: Copy, const ALIGN: usize> DerefMut for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> DerefMut
+    for Buffer<T, ALIGN, A>
+{
     fn deref_mut(&mut self) -> &mut [T] {
         self.as_mut_slice()
     }
 }
 
-impl<T: Copy, const ALIGN: usize> AsRef<[T]> for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> AsRef<[T]>
+    for Buffer<T, ALIGN, A>
+{
     fn as_ref(&self) -> &[T] {
         self.as_slice()
     }
 }
 
-impl<T: Copy, const ALIGN: usize> AsMut<[T]> for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> AsMut<[T]>
+    for Buffer<T, ALIGN, A>
+{
     fn as_mut(&mut self) -> &mut [T] {
         self.as_mut_slice()
     }
 }
 
-impl<T: Copy, const ALIGN: usize> Index<usize> for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> Index<usize>
+    for Buffer<T, ALIGN, A>
+{
     type Output = T;
 
     fn index(&self, index: usize) -> &T {
@@ -214,7 +252,9 @@ impl<T: Copy, const ALIGN: usize> Index<usize> for Buffer<T, ALIGN> {
     }
 }
 
-impl<T: Copy, const ALIGN: usize> IndexMut<usize> for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> IndexMut<usize>
+    for Buffer<T, ALIGN, A>
+{
     fn index_mut(&mut self, index: usize) -> &mut T {
         self.check_index(index);
 
@@ -223,7 +263,9 @@ impl<T: Copy, const ALIGN: usize> IndexMut<usize> for Buffer<T, ALIGN> {
     }
 }
 
-impl<T: Copy, const ALIGN: usize> Index<Range<usize>> for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> Index<Range<usize>>
+    for Buffer<T, ALIGN, A>
+{
     type Output = [T];
 
     fn index(&self, index: Range<usize>) -> &[T] {
@@ -234,7 +276,9 @@ impl<T: Copy, const ALIGN: usize> Index<Range<usize>> for Buffer<T, ALIGN> {
     }
 }
 
-impl<T: Copy, const ALIGN: usize> Index<RangeTo<usize>> for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> Index<RangeTo<usize>>
+    for Buffer<T, ALIGN, A>
+{
     type Output = [T];
 
     fn index(&self, index: RangeTo<usize>) -> &[T] {
@@ -245,7 +289,9 @@ impl<T: Copy, const ALIGN: usize> Index<RangeTo<usize>> for Buffer<T, ALIGN> {
     }
 }
 
-impl<T: Copy, const ALIGN: usize> IndexMut<Range<usize>> for Buffer<T, ALIGN> {
+impl<T: Copy, const ALIGN: usize, A: Allocator> IndexMut<Range<usize>>
+    for Buffer<T, ALIGN, A>
+{
     fn index_mut(&mut self, index: Range<usize>) -> &mut [T] {
         let (start, len) = self.to_range(index);
 
@@ -254,8 +300,8 @@ impl<T: Copy, const ALIGN: usize> IndexMut<Range<usize>> for Buffer<T, ALIGN> {
     }
 }
 
-impl<T: Copy, const ALIGN: usize> IndexMut<RangeTo<usize>>
-    for Buffer<T, ALIGN>
+impl<T: Copy, const ALIGN: usize, A: Allocator> IndexMut<RangeTo<usize>>
+    for Buffer<T, ALIGN, A>
 {
     fn index_mut(&mut self, index: RangeTo<usize>) -> &mut [T] {
         let (start, len) = self.to_range(index);
