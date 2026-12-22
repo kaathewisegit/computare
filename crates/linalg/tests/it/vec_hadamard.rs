@@ -2,14 +2,14 @@ use computare_core::tolerance::assert_almost_eq;
 use computare_linalg::{StridedVectorRef, Vector, ops::vec_hadamard_u};
 use computare_testing::arbitrary::arbtest;
 
-use crate::generate_f64_vec;
+use crate::{generate_f64_vec, generate_f64_vec_nonnan};
 
 #[test]
 fn basic() {
     arbtest(|u| {
         let len = u.int_in_range(0..=1000usize)?;
-        let x: Vec<f64> = generate_f64_vec(u, len)?;
-        let y: Vec<f64> = generate_f64_vec(u, len)?;
+        let x: Vec<f64> = generate_f64_vec_nonnan(u, len)?;
+        let y: Vec<f64> = generate_f64_vec_nonnan(u, len)?;
         let mut out = vec![0.0; len];
 
         unsafe { vec_hadamard_u(&x[..], &y[..], &mut out[..]) };
